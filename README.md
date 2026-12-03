@@ -3,9 +3,6 @@
 Shared workflows and templates for Infineon's
 [MicroPython](https://github.com/Infineon/micropython) repositories.
 
-> [!NOTE]
-> This repository is a work in progress.
-
 ## Getting Started
 
 ### Usage
@@ -16,7 +13,9 @@ instructions will be provided as they become available.
 ## Contributing
 
 To suggest an improvement or report a problem, [open an issue](https://github.com/Infineon/micropython-devops/issues)
-or submit a pull request.
+or [open a pull request](https://github.com/Infineon/micropython-devops/compare).
+
+Repository owners are listed in [CODEOWNERS](CODEOWNERS).
 
 ## License
 
