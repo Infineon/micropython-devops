@@ -1,0 +1,61 @@
+name: Compile check
+
+# Reusable workflow: call it from a driver repository, e.g.
+#   on: [push, pull_request]
+#   jobs:
+#     compile:
+#       uses: Infineon/micropython-devops/.github/workflows/compile-check.yml@main
+on:
+  workflow_call:
+    inputs:
+      source-dir:
+        description: Directory searched recursively for .py files
+        type: string
+        default: .
+      mpy-cross-version:
+        description: mpy-cross release to use (matches MicroPython release); empty for latest
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install mpy-cross
+        env:
+          MPY_CROSS_VERSION: ${{ inputs.mpy-cross-version }}
+        run: |
+          if [ -n "$MPY_CROSS_VERSION" ]; then
+            pip install "mpy-cross==$MPY_CROSS_VERSION"
+          else
+            pip install mpy-cross
+          fi
+          mpy-cross --version
+
+      - name: Compile sources
+        env:
+          SOURCE_DIR: ${{ inputs.source-dir }}
+        run: |
+          out="$(mktemp -d)"
+          status=0
+          count=0
+          while IFS= read -r -d '' file; do
+            count=$((count + 1))
+            echo "::group::$file"
+            mpy-cross -o "$out/out.mpy" "$file" || { echo "::error file=$file::mpy-cross failed"; status=1; }
+            echo "::endgroup::"
+          done < <(find "$SOURCE_DIR" -name '*.py' -not -path '*/.*' -not -path '*/venv/*' -print0)
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No .py files found in $SOURCE_DIR"
+            exit 1
+          fi
+          exit "$status"
