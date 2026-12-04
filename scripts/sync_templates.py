@@ -12,8 +12,8 @@ import tomllib
 from pathlib import Path
 
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
-# Repo-specific files that must never be overwritten in target repos.
-EXCLUDED = {"README.md"}
+# Written only with --seed and only if missing; never overwritten afterwards.
+SEED_ONLY = {"README.md"}
 
 
 def render(text, values, name, errors):
@@ -33,6 +33,7 @@ def main():
     parser.add_argument("--target", required=True, type=Path, help="target repository root")
     parser.add_argument("--values", default=".template-values.toml", help="values file, relative to --target")
     parser.add_argument("--check", action="store_true", help="report drift and write nothing")
+    parser.add_argument("--seed", action="store_true", help="also create seed-only files that are missing")
     args = parser.parse_args()
 
     values_path = args.target / args.values
@@ -45,12 +46,14 @@ def main():
     outputs = {}
     for src in sorted(args.templates.rglob("*")):
         rel = src.relative_to(args.templates)
-        if not src.is_file() or rel.as_posix() in EXCLUDED:
+        if not src.is_file():
+            continue
+        if rel.as_posix() in SEED_ONLY and (not args.seed or (args.target / rel).exists()):
             continue
         outputs[rel] = render(src.read_text(encoding="utf-8"), values, rel.as_posix(), errors)
 
     if errors:
-        sys.exit("error:\n  " + "\n  ".join(errors))
+        sys.exit("error:\n  " + "\n  ".join(dict.fromkeys(errors)))
 
     changed = []
     for rel, content in outputs.items():
