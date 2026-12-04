@@ -16,6 +16,10 @@ on:
         description: Values file in the calling repository
         type: string
         default: .template-values.toml
+      seed:
+        description: Also create seed-only files (README.md) if missing
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,6 +51,7 @@ jobs:
           --templates devops/driver-templates
           --target target
           --values "${{ inputs.values-file }}"
+          ${{ inputs.seed && '--seed' || '' }}
 
       - name: Open pull request
         uses: peter-evans/create-pull-request@v8
