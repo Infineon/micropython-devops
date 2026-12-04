@@ -1,0 +1,58 @@
+name: Sync driver templates
+
+# Reusable workflow: call it from a driver repository, e.g.
+#   jobs:
+#     sync:
+#       uses: Infineon/micropython-devops/.github/workflows/sync-driver-templates.yml@main
+#       permissions: { contents: write, pull-requests: write }
+on:
+  workflow_call:
+    inputs:
+      devops-ref:
+        description: Ref of micropython-devops to take templates from
+        type: string
+        default: main
+      values-file:
+        description: Values file in the calling repository
+        type: string
+        default: .template-values.toml
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out target repository
+        uses: actions/checkout@v7
+        with:
+          path: target
+
+      - name: Check out templates
+        uses: actions/checkout@v7
+        with:
+          repository: Infineon/micropython-devops
+          ref: ${{ inputs.devops-ref }}
+          path: devops
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Render templates
+        run: >
+          python devops/scripts/sync_templates.py
+          --templates devops/driver-templates
+          --target target
+          --values "${{ inputs.values-file }}"
+
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          path: target
+          branch: chore/sync-driver-templates
+          commit-message: "Sync driver templates"
+          title: "Sync driver templates"
+          body: Automated sync from Infineon/micropython-devops (`${{ inputs.devops-ref }}`).
