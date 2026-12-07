@@ -1,7 +1,8 @@
 name: Commit message check
 
-# Reusable workflow for pull requests; checks the MicroPython commit convention, e.g.
-#   on: [pull_request]
+# Reusable workflow; checks the MicroPython commit convention on pull requests and
+# branch pushes (new commits relative to the default branch), e.g.
+#   on: [push, pull_request]
 #   jobs:
 #     commits:
 #       uses: Infineon/micropython-devops/.github/workflows/commit-message-check.yml@main
@@ -18,14 +19,14 @@ permissions:
 
 jobs:
   commit-messages:
-    if: github.event_name == 'pull_request'
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out pull request
+      - name: Check out repository
         uses: actions/checkout@v7
         with:
           path: target
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Check out verification script
@@ -39,6 +40,20 @@ jobs:
       - name: Verify commit messages
         working-directory: target
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 ../devops/scripts/verify_git_log.py "$BASE_SHA..$HEAD_SHA"
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ "$REF_NAME" = "$DEFAULT_BRANCH" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$SHA"
+          else
+            range="origin/$DEFAULT_BRANCH..$SHA"
+          fi
+          echo "Checking commits in $range"
+          python3 ../devops/scripts/verify_git_log.py "$range"

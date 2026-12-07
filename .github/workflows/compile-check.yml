@@ -20,6 +20,10 @@ on:
         description: Ref of micropython-devops to take the script from
         type: string
         default: main
+      march:
+        description: mpy-cross -march value (e.g. armv7emsp), needed for @micropython.native/viper code
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -60,4 +64,5 @@ jobs:
         working-directory: target
         env:
           SOURCE_DIR: ${{ inputs.source-dir }}
+          MPY_MARCH: ${{ inputs.march }}
         run: bash ../devops/scripts/compile_check.sh "$SOURCE_DIR"
