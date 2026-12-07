@@ -58,6 +58,7 @@ jobs:
         with:
           path: target
           branch: chore/sync-driver-templates
-          commit-message: "Sync driver templates"
-          title: "Sync driver templates"
+          commit-message: "driver-templates: Sync driver templates."
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          title: "driver-templates: Sync driver templates."
           body: Automated sync from Infineon/micropython-devops (`${{ inputs.devops-ref }}`).

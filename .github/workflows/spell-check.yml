@@ -1,0 +1,48 @@
+name: Spell check
+
+# Reusable workflow: runs codespell using the calling repo's .codespellrc, e.g.
+#   on: [push, pull_request]
+#   jobs:
+#     spelling:
+#       uses: Infineon/micropython-devops/.github/workflows/spell-check.yml@main
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: Space-separated files or directories to check
+        type: string
+        default: .
+      codespell-version:
+        description: codespell version to use; empty for latest
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  codespell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install codespell
+        env:
+          CODESPELL_VERSION: ${{ inputs.codespell-version }}
+        run: |
+          if [ -n "$CODESPELL_VERSION" ]; then
+            pip install "codespell==$CODESPELL_VERSION"
+          else
+            pip install codespell
+          fi
+
+      - name: Run codespell
+        env:
+          CHECK_PATHS: ${{ inputs.paths }}
+        run: |
+          read -ra paths <<< "$CHECK_PATHS"
+          codespell "${paths[@]}"

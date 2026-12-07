@@ -1,0 +1,44 @@
+name: Commit message check
+
+# Reusable workflow for pull requests; checks the MicroPython commit convention, e.g.
+#   on: [pull_request]
+#   jobs:
+#     commits:
+#       uses: Infineon/micropython-devops/.github/workflows/commit-message-check.yml@main
+on:
+  workflow_call:
+    inputs:
+      devops-ref:
+        description: Ref of micropython-devops to take the script from
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  commit-messages:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v7
+        with:
+          path: target
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check out verification script
+        uses: actions/checkout@v7
+        with:
+          repository: Infineon/micropython-devops
+          ref: ${{ inputs.devops-ref }}
+          path: devops
+          sparse-checkout: scripts
+
+      - name: Verify commit messages
+        working-directory: target
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 ../devops/scripts/verify_git_log.py "$BASE_SHA..$HEAD_SHA"

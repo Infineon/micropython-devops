@@ -1,0 +1,36 @@
+name: HIL test
+
+# Placeholder reusable workflow for hardware-in-the-loop tests. It is skipped
+# until the caller supplies a test command, e.g.
+#   jobs:
+#     hil:
+#       uses: Infineon/micropython-devops/.github/workflows/hil-test.yml@main
+#       with:
+#         runs-on: '["self-hosted", "hil"]'
+#         test-command: mpremote run tests/run.py
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: JSON runner label or array of labels of the host with the device attached
+        type: string
+        default: '"ubuntu-latest"'
+      test-command:
+        description: Shell command that runs the tests on the device; empty skips the job
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  hil:
+    if: inputs.test-command != ''
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run hardware tests
+        env:
+          TEST_COMMAND: ${{ inputs.test-command }}
+        run: bash -c "$TEST_COMMAND"
