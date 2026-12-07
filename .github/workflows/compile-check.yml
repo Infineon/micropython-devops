@@ -16,6 +16,10 @@ on:
         description: mpy-cross release to use (matches MicroPython release); empty for latest
         type: string
         default: ""
+      devops-ref:
+        description: Ref of micropython-devops to take the script from
+        type: string
+        default: main
 
 permissions:
   contents: read
@@ -24,7 +28,18 @@ jobs:
   compile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out target repository
+        uses: actions/checkout@v7
+        with:
+          path: target
+
+      - name: Check out compile script
+        uses: actions/checkout@v7
+        with:
+          repository: Infineon/micropython-devops
+          ref: ${{ inputs.devops-ref }}
+          path: devops
+          sparse-checkout: scripts
 
       - uses: actions/setup-python@v7
         with:
@@ -42,20 +57,7 @@ jobs:
           mpy-cross --version
 
       - name: Compile sources
+        working-directory: target
         env:
           SOURCE_DIR: ${{ inputs.source-dir }}
-        run: |
-          out="$(mktemp -d)"
-          status=0
-          count=0
-          while IFS= read -r -d '' file; do
-            count=$((count + 1))
-            echo "::group::$file"
-            mpy-cross -o "$out/out.mpy" "$file" || { echo "::error file=$file::mpy-cross failed"; status=1; }
-            echo "::endgroup::"
-          done < <(find "$SOURCE_DIR" -name '*.py' -not -path '*/.*' -not -path '*/venv/*' -print0)
-          if [ "$count" -eq 0 ]; then
-            echo "::error::No .py files found in $SOURCE_DIR"
-            exit 1
-          fi
-          exit "$status"
+        run: bash ../devops/scripts/compile_check.sh "$SOURCE_DIR"
