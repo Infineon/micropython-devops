@@ -1,0 +1,81 @@
+name: Release
+
+# Reusable workflow: call it from a driver repository on version tags, e.g.
+#   on:
+#     push:
+#       tags: ["v*"]
+#   jobs:
+#     release:
+#       uses: Infineon/micropython-devops/.github/workflows/release.yml@main
+#       permissions: { contents: write }
+on:
+  workflow_call:
+    inputs:
+      source-dir:
+        description: Directory searched recursively for .py files to compile into .mpy
+        type: string
+        default: .
+      mpy-cross-version:
+        description: mpy-cross release to use (matches MicroPython release); empty for latest
+        type: string
+        default: ""
+      assets:
+        description: Comma-separated release assets to build, from "mpy" and "source"
+        type: string
+        default: mpy
+      devops-ref:
+        description: Ref of micropython-devops to take the scripts from
+        type: string
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out target repository
+        uses: actions/checkout@v7
+        with:
+          path: target
+
+      - name: Check out release scripts
+        uses: actions/checkout@v7
+        with:
+          repository: Infineon/micropython-devops
+          ref: ${{ inputs.devops-ref }}
+          path: devops
+          sparse-checkout: scripts
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install mpy-cross
+        env:
+          MPY_CROSS_VERSION: ${{ inputs.mpy-cross-version }}
+        run: |
+          if [ -n "$MPY_CROSS_VERSION" ]; then
+            pip install "mpy-cross==$MPY_CROSS_VERSION"
+          else
+            pip install mpy-cross
+          fi
+          mpy-cross --version
+
+      - name: Build assets
+        working-directory: target
+        env:
+          SOURCE_DIR: ${{ inputs.source-dir }}
+          TAG: ${{ github.ref_name }}
+          ASSETS: ${{ inputs.assets }}
+        run: bash ../devops/scripts/build_release_assets.sh "$SOURCE_DIR" "$TAG" ../dist "$ASSETS"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: >
+          gh release create "$TAG" dist/*
+          --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
