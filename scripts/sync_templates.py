@@ -32,10 +32,13 @@ def render(text, values, name, errors):
 
 
 def template_names(raw_names, templates, option):
-    """Normalize file names given to an option and check each is a template file."""
+    """Normalize file names given to an option and check each is a template file.
+
+    Each value may hold several names, one per line.
+    """
     names = set()
     errors = []
-    for raw in raw_names:
+    for raw in (line for value in raw_names for line in value.splitlines()):
         raw = raw.strip()
         if not raw:
             continue
