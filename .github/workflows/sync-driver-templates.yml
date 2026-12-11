@@ -63,20 +63,14 @@ jobs:
         env:
           UPDATE_FILES: ${{ inputs.update-files }}
           IGNORE_FILES: ${{ inputs.ignore-files }}
-        run: |
-          args=()
-          while IFS= read -r f; do
-            if [ -n "$f" ]; then args+=(--update "$f"); fi
-          done <<< "$UPDATE_FILES"
-          while IFS= read -r f; do
-            if [ -n "$f" ]; then args+=(--ignore "$f"); fi
-          done <<< "$IGNORE_FILES"
-          python devops/scripts/sync_templates.py \
-            --templates devops/driver-templates \
-            --target target \
-            --values "${{ inputs.values-file }}" \
-            ${{ inputs.fresh && '--fresh' || '' }} \
-            "${args[@]}"
+        run: >
+          python devops/scripts/sync_templates.py
+          --templates devops/driver-templates
+          --target target
+          --values "${{ inputs.values-file }}"
+          ${{ inputs.fresh && '--fresh' || '' }}
+          --update "$UPDATE_FILES"
+          --ignore "$IGNORE_FILES"
 
       - name: Open pull request
         uses: peter-evans/create-pull-request@v8
