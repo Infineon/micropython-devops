@@ -5,6 +5,12 @@ name: Sync driver templates
 #     sync:
 #       uses: Infineon/micropython-devops/.github/workflows/sync-driver-templates.yml@main
 #       permissions: { contents: write, pull-requests: write }
+#       with:
+#         update-files: |
+#           ruff.toml
+#           .codespellrc
+#         ignore-files: |
+#           CONTRIBUTING.md
 on:
   workflow_call:
     inputs:
@@ -20,6 +26,14 @@ on:
         description: Also create README.md if missing
         type: boolean
         default: false
+      update-files:
+        description: Newline-separated template files to overwrite in the repository when they differ
+        type: string
+        default: ""
+      ignore-files:
+        description: Newline-separated template files to never create or change in the repository
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -46,12 +60,23 @@ jobs:
           python-version: "3.12"
 
       - name: Render templates
-        run: >
-          python devops/scripts/sync_templates.py
-          --templates devops/driver-templates
-          --target target
-          --values "${{ inputs.values-file }}"
-          ${{ inputs.fresh && '--fresh' || '' }}
+        env:
+          UPDATE_FILES: ${{ inputs.update-files }}
+          IGNORE_FILES: ${{ inputs.ignore-files }}
+        run: |
+          args=()
+          while IFS= read -r f; do
+            if [ -n "$f" ]; then args+=(--update "$f"); fi
+          done <<< "$UPDATE_FILES"
+          while IFS= read -r f; do
+            if [ -n "$f" ]; then args+=(--ignore "$f"); fi
+          done <<< "$IGNORE_FILES"
+          python devops/scripts/sync_templates.py \
+            --templates devops/driver-templates \
+            --target target \
+            --values "${{ inputs.values-file }}" \
+            ${{ inputs.fresh && '--fresh' || '' }} \
+            "${args[@]}"
 
       - name: Open pull request
         uses: peter-evans/create-pull-request@v8
