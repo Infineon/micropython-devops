@@ -5,11 +5,14 @@ Files missing in the target are created. Existing files are never touched unless
 they are named with --update, in which case they are overwritten when they differ
 from the rendered template. Files named with --ignore are never created or
 changed.
-Placeholders use the form {{KEY}}. Values come from a TOML file in the target
-repository (default: .template-values.toml).
+Placeholders use the form {{KEY}}. REPO_URL defaults to the GitHub repository the
+script runs in. Other values come from an optional TOML file in the target
+repository (default: .template-values.toml) and override the defaults. A
+placeholder without a value is an error.
 """
 
 import argparse
+import os
 import re
 import sys
 import tomllib
@@ -29,6 +32,18 @@ def render(text, values, name, errors):
         return str(values[key])
 
     return PLACEHOLDER.sub(substitute, text)
+
+
+def load_values(path):
+    values = {}
+    server = os.environ.get("GITHUB_SERVER_URL")
+    repository = os.environ.get("GITHUB_REPOSITORY")
+    if server and repository:
+        values["REPO_URL"] = f"{server}/{repository}"
+    if path.is_file():
+        with path.open("rb") as f:
+            values.update(tomllib.load(f))
+    return values
 
 
 def template_names(raw_names, templates, option):
@@ -56,7 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--templates", required=True, type=Path, help="template directory")
     parser.add_argument("--target", required=True, type=Path, help="target repository root")
-    parser.add_argument("--values", default=".template-values.toml", help="values file, relative to --target")
+    parser.add_argument("--values", default=".template-values.toml", help="optional values file, relative to --target")
     parser.add_argument("--check", action="store_true", help="report missing and outdated files and write nothing")
     parser.add_argument("--fresh", action="store_true", help="also create fresh-only files (README.md)")
     parser.add_argument(
@@ -82,11 +97,7 @@ def main():
     if both:
         sys.exit("error: named in both --update and --ignore: " + ", ".join(both))
 
-    values_path = args.target / args.values
-    if not values_path.is_file():
-        sys.exit(f"error: values file not found: {values_path}")
-    with values_path.open("rb") as f:
-        values = tomllib.load(f)
+    values = load_values(args.target / args.values)
 
     errors = []
     outputs = {}
